@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>7.3 Truck Monitor</title>
+<style>
+:root{
+  --bg:#0b0d10; --panel:#14181d; --line:#262c34; --text:#e8ecf1; --dim:#8a94a3;
+  --ok:#3ecf8e; --warn:#f5b83d; --bad:#ff5a5a; --accent:#4aa8ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.5px}
+.status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--bad)}
+.dot.on{background:var(--ok)} .dot.demo{background:var(--warn)}
+.spacer{flex:1}
+button{background:#1e252d;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:15px;font-weight:600;cursor:pointer;min-height:48px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#04121f}
+button:active{transform:scale(.97)}
+main{padding:14px 16px 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.gauge{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 12px 12px;position:relative;transition:border-color .2s}
+.gauge.warn{border-color:var(--warn)} .gauge.bad{border-color:var(--bad);animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px rgba(255,90,90,.25)}}
+.gauge .name{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center}
+.gauge .name span.tag{margin-left:auto;font-size:10px;color:var(--warn)}
+.gauge svg{width:100%;height:auto;display:block}
+.gauge .val{font-size:40px;font-weight:800;text-align:center;margin-top:-46px;font-variant-numeric:tabular-nums;line-height:1}
+.gauge .unit{font-size:13px;color:var(--dim);text-align:center;margin-top:4px}
+.gauge.stale .val{color:var(--dim)}
+.minmax{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:6px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:14px}
+.panel h2{font-size:15px;margin:0 0 10px;color:var(--dim);text-transform:uppercase;letter-spacing:1px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#log{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--dim);max-height:180px;overflow:auto;white-space:pre-wrap;background:#0e1115;border-radius:8px;padding:8px;margin-top:10px}
+#dtcs{font-family:ui-monospace,monospace;font-size:16px;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+td input{width:100%;background:#0e1115;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;font-family:ui-monospace,monospace;font-size:12px}
+.tablewrap{overflow-x:auto}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;width:min(1000px,96vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+.note{font-size:13px;color:var(--dim);line-height:1.5}
+.alarmbar{display:none;background:var(--bad);color:#fff;font-weight:800;padding:10px 16px;font-size:18px;text-align:center}
+.alarmbar.show{display:block}
+@media (max-width:600px){.grid{grid-template-columns:1fr 1fr;gap:8px}main{padding:10px 10px 20px}.gauge{padding:8px}.gauge .val{font-size:28px;margin-top:-34px}.gauge .name{font-size:11px}header button{padding:10px 12px;font-size:14px}}
+</style>
+</head>
+<body>
+<div class="alarmbar" id="alarmbar"></div>
+<header>
+  <h1>F‑250 7.3L MONITOR</h1>
+  <div class="status"><div class="dot" id="dot"></div><span id="statusText">Disconnected</span></div>
+  <div class="spacer"></div>
+  <button class="primary" id="btnConnect">Connect adapter</button>
+  <button id="btnDemo">Demo mode</button>
+  <button id="btnSettings">PIDs / Settings</button>
+  <button id="btnFull">Full screen</button>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+
+  <div class="panel">
+    <h2>Trouble codes</h2>
+    <div class="row">
+      <button id="btnReadDtc">Read codes</button>
+      <button id="btnClearDtc">Clear codes</button>
+      <button id="btnResetMinMax">Reset min/max</button>
+      <button id="btnLog">Start CSV log</button>
+    </div>
+    <div id="dtcs" class="note">Not read yet.</div>
+  </div>
+
+  <div class="panel">
+    <h2>Adapter log</h2>
+    <div id="log"></div>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h2 style="margin-top:0">PIDs &amp; alarm settings</h2>
+  <p class="note">Formulas are JavaScript using the response bytes <b>A</b>, <b>B</b>, <b>C</b>, <b>D</b>. Mode 01 PIDs are standard OBD-II. Mode 22 PIDs are Ford-enhanced and sent to the PCM (header C4 10 F1). Rows marked “verify” come from community lists. Check them against a known-good reading before you trust them. Use “Test” to see the raw reply.</p>
+  <label class="note">Barometric pressure for boost calc (psi): <input id="baro" type="number" step="0.1" style="width:80px"></label>
+  <div class="tablewrap">
+  <table id="pidTable"><thead><tr><th>On</th><th>Name</th><th>Unit</th><th>Request</th><th>Formula</th><th>Min</th><th>Max</th><th>Warn ≥</th><th>Alarm ≥</th><th>Low alarm ≤</th><th></th></tr></thead><tbody></tbody></table>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="primary" id="btnSave">Save</button>
+    <button id="btnDefaults">Restore defaults</button>
+    <button id="btnClose">Close</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+/* ================= PID DEFINITIONS =================
+   1999-2003 7.3L Power Stroke, OBD-II over SAE J1850 PWM.
+   Formula = JS expression of response data bytes A,B,C,D.            */
+const DEFAULT_PIDS = [
+  {id:'rpm',  on:1, name:'Engine RPM',      unit:'rpm', req:'010C',   f:'(A*256+B)/4',                min:0,  max:4000, warn:3300, alarm:3600, low:''},
+  {id:'boost',on:1, name:'Boost',           unit:'psi', req:'010B',   f:'A*0.145038 - BARO',          min:0,  max:35,   warn:28,   alarm:32,   low:''},
+  {id:'icp',  on:1, name:'ICP',             unit:'psi', req:'221446', f:'(A*256+B)*0.57',             min:0,  max:3500, warn:'',   alarm:'',   low:450, verify:1},
+  {id:'eot',  on:1, name:'Engine oil temp', unit:'°F',  req:'221310', f:'((A*256+B)/100-40)*1.8+32',  min:60, max:260,  warn:225,  alarm:240,  low:'', verify:1},
+  {id:'ect',  on:1, name:'Coolant temp',    unit:'°F',  req:'0105',   f:'(A-40)*1.8+32',              min:60, max:260,  warn:220,  alarm:235,  low:''},
+  {id:'speed',on:1, name:'Speed',           unit:'mph', req:'010D',   f:'A*0.621371',                 min:0,  max:100,  warn:'',   alarm:'',   low:''},
+  {id:'ipr',  on:1, name:'IPR duty',        unit:'%',   req:'221434', f:'A*100/255',                  min:0,  max:100,  warn:'',   alarm:'',   low:'', verify:1},
+  {id:'ebp',  on:1, name:'Exhaust back press.', unit:'psi', req:'221445', f:'(A*256+B)*0.03625 - BARO', min:0, max:60, warn:40, alarm:50, low:'', verify:1},
+  {id:'iat',  on:1, name:'Intake air temp', unit:'°F',  req:'010F',   f:'(A-40)*1.8+32',              min:0,  max:250,  warn:150,  alarm:180,  low:''},
+  {id:'load', on:1, name:'Engine load',     unit:'%',   req:'0104',   f:'A*100/255',                  min:0,  max:100,  warn:'',   alarm:'',   low:''},
+  {id:'volt', on:1, name:'Battery',         unit:'V',   req:'ATRV',   f:'V',                          min:10, max:16,   warn:14.9, alarm:15.5, low:12.0},
+];
+const FAST = new Set(['rpm','boost','icp','speed','ipr','load','ebp']); // polled every cycle; others every 5th
+
+const LS_KEY='f250dash.pids.v1', LS_BARO='f250dash.baro';
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+let PIDS = (()=>{try{const s=JSON.parse(lsGet(LS_KEY));if(Array.isArray(s)&&s.length)return s}catch(e){}return structuredClone(DEFAULT_PIDS)})();
+let BARO = parseFloat(lsGet(LS_BARO)) || 14.7;
+
+/* ================= UI: GAUGES ================= */
+const grid=document.getElementById('grid'); const gauges={};
+const ARC_START=-220, ARC_END=40; // degrees
+function polar(cx,cy,r,deg){const a=deg*Math.PI/180;return [cx+r*Math.cos(a),cy+r*Math.sin(a)]}
+function arcPath(cx,cy,r,d0,d1){const [x0,y0]=polar(cx,cy,r,d0),[x1,y1]=polar(cx,cy,r,d1);const large=(d1-d0)>180?1:0;return `M${x0} ${y0} A${r} ${r} 0 ${large} 1 ${x1} ${y1}`}
+function buildGauges(){
+  grid.innerHTML=''; for(const k in gauges)delete gauges[k];
+  for(const p of PIDS){ if(!+p.on)continue;
+    const el=document.createElement('div'); el.className='gauge stale';
+    el.innerHTML=`<div class="name">${p.name}${p.verify?'<span class="tag">verify</span>':''}</div>
+      <svg viewBox="0 0 200 130"><path d="${arcPath(100,100,80,ARC_START,ARC_END)}" stroke="#262c34" stroke-width="14" fill="none" stroke-linecap="round"/>
+      <path class="fill" d="" stroke="var(--ok)" stroke-width="14" fill="none" stroke-linecap="round"/></svg>
+      <div class="val">--</div><div class="unit">${p.unit}</div>
+      <div class="minmax"><span class="lo">min --</span><span class="hi">max --</span></div>`;
+    grid.appendChild(el);
+    gauges[p.id]={el,p,fill:el.querySelector('.fill'),val:el.querySelector('.val'),lo:el.querySelector('.lo'),hi:el.querySelector('.hi'),min:Infinity,max:-Infinity,last:null,t:0};
+  }
+}
+function fmt(v,p){const range=(+p.max)-(+p.min);return range<=20?v.toFixed(1):Math.round(v).toString()}
+function levelOf(p,v){
+  if(p.alarm!==''&&p.alarm!=null&&v>=+p.alarm)return 'bad';
+  if(p.low!==''&&p.low!=null&&v<=+p.low&&!(p.id==='icp'&&(latest.rpm??0)<300))return 'bad';
+  if(p.warn!==''&&p.warn!=null&&v>=+p.warn)return 'warn';
+  return 'ok';
+}
+const latest={};
+function setValue(id,v){
+  const g=gauges[id]; latest[id]=v; if(!g)return;
+  g.last=v; g.t=Date.now(); g.el.classList.remove('stale');
+  g.min=Math.min(g.min,v); g.max=Math.max(g.max,v);
+  const p=g.p, frac=Math.max(0,Math.min(1,(v-(+p.min))/((+p.max)-(+p.min))));
+  const end=ARC_START+frac*(ARC_END-ARC_START);
+  g.fill.setAttribute('d', frac>0.002?arcPath(100,100,80,ARC_START,end):'');
+  const lvl=levelOf(p,v);
+  g.fill.setAttribute('stroke', lvl==='bad'?'var(--bad)':lvl==='warn'?'var(--warn)':'var(--ok)');
+  g.el.classList.toggle('warn',lvl==='warn'); g.el.classList.toggle('bad',lvl==='bad');
+  g.val.textContent=fmt(v,p); g.lo.textContent='min '+fmt(g.min,p); g.hi.textContent='max '+fmt(g.max,p);
+  updateAlarmBar();
+}
+function updateAlarmBar(){
+  const bad=Object.values(gauges).filter(g=>g.el.classList.contains('bad')).map(g=>`${g.p.name} ${fmt(g.last,g.p)}${g.p.unit}`);
+  const bar=document.getElementById('alarmbar'); bar.classList.toggle('show',bad.length>0); bar.textContent='⚠ '+bad.join('  •  ');
+  if(bad.length && !updateAlarmBar.beeped){beep();updateAlarmBar.beeped=true;setTimeout(()=>updateAlarmBar.beeped=false,5000)}
+}
+let actx; function beep(){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.value=.2;o.start();o.stop(actx.currentTime+.35)}catch(e){}}
+setInterval(()=>{for(const g of Object.values(gauges))if(g.t&&Date.now()-g.t>4000)g.el.classList.add('stale')},1000);
+
+/* ================= LOGGING ================= */
+const logEl=document.getElementById('log');
+function log(s){logEl.textContent+=s+'\n'; if(logEl.textContent.length>20000)logEl.textContent=logEl.textContent.slice(-15000); logEl.scrollTop=logEl.scrollHeight}
+let csv=null;
+document.getElementById('btnLog').onclick=e=>{
+  if(!csv){csv=[['time',...PIDS.filter(p=>+p.on).map(p=>p.name+' ('+p.unit+')')]];e.target.textContent='Stop & save CSV';return}
+  const blob=new Blob([csv.map(r=>r.join(',')).join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='f250-log-'+new Date().toISOString().replace(/[:.]/g,'-')+'.csv';a.click();
+  csv=null;e.target.textContent='Start CSV log';
+};
+function logRow(){if(csv)csv.push([new Date().toISOString(),...PIDS.filter(p=>+p.on).map(p=>latest[p.id]!=null?latest[p.id].toFixed(2):'')])}
+
+/* ================= ELM327 OVER WEB BLUETOOTH (BLE) ================= */
+// Common BLE OBD adapter services (OBDLink CX, Vgate iCar Pro BLE, generic FFF0/FFE0 clones)
+const BLE_SERVICES=[0xfff0,0xffe0,0x18f0,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','0000fff0-0000-1000-8000-00805f9b34fb'];
+class Elm{
+  constructor(){this.buf='';this.waiter=null;this.header=null}
+  async connect(){
+    if(!navigator.bluetooth)throw new Error('Web Bluetooth not available. Use Chrome on Android (or desktop Chrome), served over https.');
+    this.dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:BLE_SERVICES});
+    this.dev.addEventListener('gattserverdisconnected',()=>onDisconnect());
+    log('Pairing with '+(this.dev.name||'adapter')+'…');
+    const server=await this.dev.gatt.connect();
+    const services=await server.getPrimaryServices();
+    for(const s of services){
+      for(const c of await s.getCharacteristics()){
+        if(!this.notify&&(c.properties.notify||c.properties.indicate))this.notify=c;
+        if(!this.write&&(c.properties.write||c.properties.writeWithoutResponse))this.write=c;
+      }
+      if(this.notify&&this.write)break;
+    }
+    if(!this.notify||!this.write)throw new Error('Could not find serial characteristics on this adapter.');
+    await this.notify.startNotifications();
+    this.notify.addEventListener('characteristicvaluechanged',e=>this.onData(new TextDecoder().decode(e.target.value)));
+    log('BLE connected. Initialising ELM327…');
+    for(const c of ['ATZ','ATE0','ATL0','ATS0','ATH0','ATAT1','ATST64','ATSP1']){const r=await this.cmd(c,c==='ATZ'?3000:1500);log(c+' → '+r)}
+    const r=await this.cmd('0100',8000); log('0100 → '+r);
+    if(/UNABLE|ERROR|NO DATA|BUS/i.test(r))throw new Error('Truck did not answer on J1850 PWM. Is the key ON? Does your adapter support J1850 PWM?');
+  }
+  onData(s){this.buf+=s; const i=this.buf.indexOf('>'); if(i>=0&&this.waiter){const out=this.buf.slice(0,i);this.buf=this.buf.slice(i+1);const w=this.waiter;this.waiter=null;w(out.replace(/\r/g,'\n').split('\n').map(x=>x.trim()).filter(Boolean).join(' '))}}
+  async cmd(c,timeout=1500){
+    this.buf='';
+    const p=new Promise((res)=>{this.waiter=res;setTimeout(()=>{if(this.waiter===res){this.waiter=null;res('TIMEOUT')}},timeout)});
+    const data=new TextEncoder().encode(c+'\r');
+    for(let i=0;i<data.length;i+=20){const chunk=data.slice(i,i+20); this.write.properties.writeWithoutResponse?await this.write.writeValueWithoutResponse(chunk):await this.write.writeValue(chunk)}
+    return p;
+  }
+  async setHeader(h){if(this.header===h)return;await this.cmd('ATSH'+h);this.header=h}
+  async query(req){
+    if(req==='ATRV'){const r=await this.cmd('ATRV');const m=r.match(/([\d.]+)\s*V/i);return m?{V:parseFloat(m[1])}:null}
+    // Mode 22 goes physically to the PCM; mode 01 uses the functional OBD header
+    await this.setHeader(req.startsWith('22')?'C410F1':'616AF1');
+    const r=(await this.cmd(req,1500)).replace(/\s/g,'').toUpperCase();
+    const expect=(parseInt(req.slice(0,2),16)+0x40).toString(16).toUpperCase()+req.slice(2).toUpperCase();
+    const i=r.indexOf(expect); if(i<0)return null;
+    const hex=r.slice(i+expect.length); const b=[];for(let j=0;j+1<hex.length&&b.length<4;j+=2)b.push(parseInt(hex.slice(j,j+2),16));
+    if(b.some(isNaN)||!b.length)return null;
+    return {A:b[0],B:b[1]??0,C:b[2]??0,D:b[3]??0,raw:r};
+  }
+  disconnect(){try{this.dev&&this.dev.gatt.disconnect()}catch(e){}}
+}
+
+function evalPid(p,bytes){
+  try{const fn=new Function('A','B','C','D','V','BARO','return ('+p.f+')');const v=fn(bytes.A,bytes.B,bytes.C,bytes.D,bytes.V,BARO);return Number.isFinite(v)?v:null}catch(e){return null}
+}
+
+/* ================= POLL LOOP ================= */
+let elm=null, running=false, mode='off', failCount={};
+function setStatus(t,cls){document.getElementById('statusText').textContent=t;const d=document.getElementById('dot');d.className='dot '+(cls||'')}
+async function pollLoop(){
+  let cycle=0;
+  while(running&&mode==='live'){
+    const t0=performance.now();
+    for(const p of PIDS){
+      if(!+p.on||!running)continue;
+      if(!FAST.has(p.id)&&cycle%5!==0)continue;
+      if((failCount[p.id]||0)>5&&cycle%20!==0)continue; // back off unsupported PIDs
+      try{
+        const b=await elm.query(p.req);
+        if(b){const v=evalPid(p,b);if(v!=null){setValue(p.id,v);failCount[p.id]=0}}
+        else failCount[p.id]=(failCount[p.id]||0)+1;
+      }catch(e){log('Error '+p.req+': '+e.message)}
+    }
+    logRow(); cycle++;
+    const dt=performance.now()-t0; if(dt<150)await new Promise(r=>setTimeout(r,150-dt));
+  }
+}
+function onDisconnect(){if(mode==='live'){running=false;mode='off';setStatus('Disconnected');log('Adapter disconnected.');document.getElementById('btnConnect').textContent='Connect adapter'}}
+
+document.getElementById('btnConnect').onclick=async e=>{
+  if(mode==='live'){running=false;elm.disconnect();onDisconnect();return}
+  stopDemo();
+  try{
+    setStatus('Connecting…'); elm=new Elm(); await elm.connect();
+    mode='live'; running=true; failCount={}; setStatus('Live: '+(elm.dev.name||'adapter'),'on'); e.target.textContent='Disconnect';
+    pollLoop();
+  }catch(err){log('✖ '+err.message);setStatus('Disconnected');elm&&elm.disconnect()}
+};
+
+/* ================= DEMO MODE ================= */
+let demoTimer=null;
+function stopDemo(){if(demoTimer){clearInterval(demoTimer);demoTimer=null;mode='off';setStatus('Disconnected');document.getElementById('btnDemo').textContent='Demo mode'}}
+document.getElementById('btnDemo').onclick=e=>{
+  if(demoTimer){stopDemo();return}
+  if(mode==='live')return;
+  mode='demo'; setStatus('Demo data (not your truck)','demo'); e.target.textContent='Stop demo';
+  let t=0, eot=120, ect=110;
+  demoTimer=setInterval(()=>{
+    t+=0.2; const thr=(Math.sin(t/6)+1)/2; const pull=Math.max(0,Math.sin(t/2.3))*thr;
+    const rpm=700+thr*1500+pull*900+Math.random()*20;
+    eot=Math.min(205+pull*20,eot+0.15); ect=Math.min(192+pull*8,ect+0.12);
+    const vals={rpm, boost:Math.max(0,pull*24+thr*3+Math.random()), icp:520+thr*900+pull*1300+Math.random()*30,
+      eot, ect, speed:thr*62, ipr:14+thr*18+pull*15, ebp:pull*28+thr*4, iat:85+pull*25, load:15+thr*50+pull*35, volt:14.1+Math.random()*.1};
+    for(const k in vals)setValue(k,vals[k]); logRow();
+  },200);
+};
+
+/* ================= DTCs ================= */
+function decodeDtc(h){const t='PCBU'[parseInt(h[0],16)>>2];return t+((parseInt(h[0],16)&3).toString())+h.slice(1)}
+document.getElementById('btnReadDtc').onclick=async()=>{
+  const out=document.getElementById('dtcs');
+  if(mode!=='live'){out.textContent='Connect to the truck first.';return}
+  running=false; await new Promise(r=>setTimeout(r,400));
+  await elm.setHeader('616AF1'); const r=(await elm.cmd('03',4000)).replace(/\s/g,'').toUpperCase(); log('03 → '+r);
+  const codes=new Set(); let s=r; let i;
+  while((i=s.indexOf('43'))>=0){const seg=s.slice(i+2,i+14);for(let j=0;j+4<=seg.length;j+=4){const c=seg.slice(j,j+4);if(c!=='0000'&&/^[0-9A-F]{4}$/.test(c))codes.add(decodeDtc(c))}s=s.slice(i+14)}
+  out.textContent=codes.size?[...codes].join('   '):'No stored codes ✔';
+  running=true; pollLoop();
+};
+document.getElementById('btnClearDtc').onclick=async()=>{
+  if(mode!=='live')return;
+  if(!confirm('Clear all trouble codes? Engine should be OFF, key ON.'))return;
+  running=false; await new Promise(r=>setTimeout(r,400));
+  await elm.setHeader('616AF1'); log('04 → '+await elm.cmd('04',4000));
+  document.getElementById('dtcs').textContent='Codes cleared.'; running=true; pollLoop();
+};
+document.getElementById('btnResetMinMax').onclick=()=>{for(const g of Object.values(gauges)){g.min=Infinity;g.max=-Infinity}};
+
+/* ================= SETTINGS ================= */
+const dlg=document.getElementById('dlg'), tbody=document.querySelector('#pidTable tbody');
+const COLS=['name','unit','req','f','min','max','warn','alarm','low'];
+function renderTable(){
+  document.getElementById('baro').value=BARO;
+  tbody.innerHTML='';
+  PIDS.forEach((p,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><input type="checkbox" ${+p.on?'checked':''} data-k="on" style="width:22px;height:22px"></td>`+COLS.map(k=>`<td><input data-k="${k}" value="${String(p[k]??'').replace(/"/g,'&quot;')}"></td>`).join('')+`<td><button data-test="${i}" style="min-height:34px;padding:6px 10px">Test</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+tbody.onclick=async e=>{
+  const i=e.target.dataset.test; if(i==null)return;
+  if(mode!=='live'){alert('Connect to the truck first.');return}
+  const req=tbody.rows[i].querySelector('[data-k=req]').value.trim();
+  running=false; await new Promise(r=>setTimeout(r,400));
+  const b=await elm.query(req); running=true; pollLoop();
+  alert(b?`Raw: ${b.raw||''}\nA=${b.A} B=${b.B} C=${b.C} D=${b.D}${b.V!=null?' V='+b.V:''}`:'No valid reply (PID may be unsupported on this truck).');
+};
+document.getElementById('btnSettings').onclick=()=>{renderTable();dlg.showModal()};
+document.getElementById('btnClose').onclick=()=>dlg.close();
+document.getElementById('btnDefaults').onclick=()=>{PIDS=structuredClone(DEFAULT_PIDS);renderTable()};
+document.getElementById('btnSave').onclick=()=>{
+  [...tbody.rows].forEach((tr,i)=>{PIDS[i].on=tr.querySelector('[data-k=on]').checked?1:0;COLS.forEach(k=>PIDS[i][k]=tr.querySelector(`[data-k=${k}]`).value.trim())});
+  BARO=parseFloat(document.getElementById('baro').value)||14.7;
+  lsSet(LS_KEY,JSON.stringify(PIDS)); lsSet(LS_BARO,String(BARO)); buildGauges(); dlg.close();
+};
+document.getElementById('btnFull').onclick=async()=>{
+  try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){}
+  try{await navigator.wakeLock?.request('screen')}catch(e){}
+};
+
+buildGauges();
+if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+log(navigator.bluetooth?'Ready. Plug in a BLE OBD adapter, key ON, then tap Connect.':'Web Bluetooth not available in this browser. Demo mode still works. Use Chrome on an Android tablet for live data.');
+</script>
+</body>
+</html>
