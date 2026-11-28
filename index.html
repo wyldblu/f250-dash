@@ -103,7 +103,7 @@ body.modern #modern{display:flex}
 .warn-b{border-color:var(--m-warn)!important} .bad-b{border-color:var(--m-bad)!important;animation:mpulse 1s infinite}
 @keyframes mpulse{50%{box-shadow:0 0 0 5px rgba(232,33,39,.18)}}
 .truckwrap{display:flex;flex-direction:column;gap:clamp(6px,1.6vh,14px);min-width:0;height:100%;justify-content:center}
-.truck{width:100%;height:auto;max-height:58vh}
+.truck{width:100%;height:auto;max-height:58vh;overflow:visible}
 .truck .body{fill:var(--m-truck);transition:fill .6s}
 .truck .win{fill:var(--m-win);transition:fill .6s}
 .truck .tire{fill:var(--m-tire)}
@@ -204,22 +204,88 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
           </div>
         </div>
         <div class="truckwrap">
-          <svg class="truck" viewBox="0 0 620 250" aria-label="Truck systems diagram">
-            <line class="ground" x1="10" y1="232" x2="610" y2="232"/>
-            <!-- body (front of truck on the left) -->
-            <path class="body" d="M28 178 L28 132 Q30 112 52 108 L222 100 L262 52 Q266 48 272 48 L380 48 Q388 48 388 56 L390 102 L596 102 Q604 102 604 110 L604 178 Q604 184 598 184 L36 184 Q28 184 28 178 Z"/>
-            <path class="win" d="M238 100 L268 60 L318 60 L318 100 Z"/>
-            <path class="win" d="M326 60 L376 60 L378 100 L326 100 Z"/>
-            <rect class="body" x="20" y="118" width="12" height="44" rx="4" style="filter:brightness(.92)"/>
-            <!-- system zones -->
-            <rect class="zone" id="zEngine" x="58" y="112" width="150" height="58" rx="14"/>
-            <circle class="zone" id="zTurbo" cx="176" cy="124" r="13"/>
-            <rect class="zone" id="zBattery" x="66" y="122" width="26" height="20" rx="4"/>
-            <path class="zline" id="zExhaust" d="M196 192 L250 196 L600 196"/>
+          <svg class="truck" viewBox="0 0 960 322" aria-label="1996-97 F-250 extended cab, side view">
+            <defs>
+              <linearGradient id="tPaint" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#f1f2f4"/><stop offset=".78" stop-color="#dcdfe3"/><stop offset="1" stop-color="#b9bec5"/>
+              </linearGradient>
+              <linearGradient id="tGlass" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#5b6672"/><stop offset=".55" stop-color="#26303a"/><stop offset="1" stop-color="#1a2129"/>
+              </linearGradient>
+              <linearGradient id="tChrome" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fbfcfd"/><stop offset=".35" stop-color="#c3c8ce"/><stop offset=".55" stop-color="#8d949c"/><stop offset=".8" stop-color="#e4e7ea"/><stop offset="1" stop-color="#a6adb4"/>
+              </linearGradient>
+              <radialGradient id="tRim" cx=".45" cy=".4" r=".7">
+                <stop offset="0" stop-color="#f4f5f7"/><stop offset=".6" stop-color="#b4bac1"/><stop offset="1" stop-color="#7b838c"/>
+              </radialGradient>
+              <radialGradient id="tTire" cx=".5" cy=".5" r=".5">
+                <stop offset=".6" stop-color="#2c2f33"/><stop offset=".9" stop-color="#17191c"/><stop offset="1" stop-color="#0e0f11"/>
+              </radialGradient>
+              <filter id="tBlur" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>
+              <clipPath id="tBody"><path d="M14 136 Q15 123 32 122 L298 113 L364 36 Q369 29 380 29 L584 29 Q598 29 598 43 L598 233 L231 233 A78 78 0 1 0 77 233 L24 233 Q14 233 14 222 Z"/><path d="M607 121 L942 121 Q950 121 950 129 L950 226 Q950 233 943 233 L851 233 A78 78 0 1 0 697 233 L607 233 Z"/></clipPath>
+              <clipPath id="tWell"><rect x="0" y="0" width="960" height="233"/></clipPath>
+              <g id="tWheel">
+                <circle r="64" fill="url(#tTire)"/>
+                <circle r="56" fill="none" stroke="#3a3e43" stroke-width="1.5"/>
+                <circle r="38" fill="url(#tRim)"/>
+                <circle r="38" fill="none" stroke="#6f777f" stroke-width="2"/>
+                <circle r="30" fill="none" stroke="#9aa1a9" stroke-width="1.2"/>
+                <circle r="17" fill="#c9ced4" stroke="#7d858e" stroke-width="1.5"/>
+                <circle r="8" fill="#8d949c"/>
+                <g fill="#5f666e">
+                  <circle cx="0" cy="-23" r="3.2"/><circle cx="16.3" cy="-16.3" r="3.2"/><circle cx="23" cy="0" r="3.2"/><circle cx="16.3" cy="16.3" r="3.2"/>
+                  <circle cx="0" cy="23" r="3.2"/><circle cx="-16.3" cy="16.3" r="3.2"/><circle cx="-23" cy="0" r="3.2"/><circle cx="-16.3" cy="-16.3" r="3.2"/>
+                </g>
+              </g>
+            </defs>
+            <!-- ground shadow -->
+            <ellipse cx="480" cy="312" rx="470" ry="7" fill="#000" opacity=".28" filter="url(#tBlur)"/>
+            <!-- wheel wells -->
+            <g clip-path="url(#tWell)" fill="#1d2024">
+              <circle cx="154" cy="246" r="76"/><circle cx="774" cy="246" r="76"/>
+            </g>
+            <!-- cab + front clip -->
+            <path d="M14 136 Q15 123 32 122 L298 113 L364 36 Q369 29 380 29 L584 29 Q598 29 598 43 L598 233 L231 233 A78 78 0 1 0 77 233 L24 233 Q14 233 14 222 Z"
+                  fill="url(#tPaint)" stroke="#aeb4bb" stroke-width="1.5"/>
+            <!-- bed -->
+            <path d="M607 121 L942 121 Q950 121 950 129 L950 226 Q950 233 943 233 L851 233 A78 78 0 1 0 697 233 L607 233 Z"
+                  fill="url(#tPaint)" stroke="#aeb4bb" stroke-width="1.5"/>
+            <!-- body crease + lower shading -->
+            <g clip-path="url(#tBody)">
+            <path d="M20 168 L596 164 M609 164 L948 164" stroke="#c4c9cf" stroke-width="2" fill="none"/>
+            <path d="M20 170.5 L596 166.5 M609 166.5 L948 166.5" stroke="#ffffff" stroke-width="1.5" fill="none" opacity=".9"/>
+            <path d="M232 214 L598 214 M607 214 L696 214 M852 214 L950 214" stroke="#c4c9cf" stroke-width="1.5" fill="none"/>
+            </g>
+            <!-- glass -->
+            <path d="M312 111 L369 42 Q372 38 378 38 L497 38 L497 111 Z" fill="url(#tGlass)"/>
+            <path d="M508 38 L576 38 Q588 38 588 50 L588 103 Q588 111 580 111 L508 111 Z" fill="url(#tGlass)"/>
+            <path d="M330 104 L384 42 L402 42 L346 104 Z" fill="#ffffff" opacity=".10"/>
+            <path d="M520 104 L556 42 L566 42 L530 104 Z" fill="#ffffff" opacity=".08"/>
+            <!-- door + extended cab seams, handle -->
+            <path d="M304 118 L304 228 L498 228 L498 112" stroke="#b6bcc3" stroke-width="1.5" fill="none"/>
+            <rect x="466" y="128" width="24" height="7" rx="3" fill="#2a2e33"/>
+            <rect x="569" y="126" width="16" height="5" rx="2" fill="#9ca3ab"/>
+            <!-- mirror -->
+            <path d="M318 112 L326 104" stroke="#2a2e33" stroke-width="4"/>
+            <rect x="300" y="70" width="28" height="38" rx="4" fill="#2a2e33"/>
+            <!-- antenna -->
+            <path d="M262 116 L252 30" stroke="#8b939c" stroke-width="1.6"/>
+            <!-- headlamp, corner lamp, markers -->
+            <path d="M15 130 Q16 125 28 125 L50 125 L52 150 L16 152 Z" fill="#e9eef3" stroke="#9aa3ac" stroke-width="1.2"/>
+            <path d="M52 126 L70 126 L70 149 L53 150 Z" fill="#f2a33a" stroke="#c07a1e" stroke-width="1"/>
+            <rect x="82" y="182" width="16" height="6" rx="2" fill="#f2a33a"/>
+            <rect x="926" y="174" width="14" height="6" rx="2" fill="#c8232c"/>
+            <!-- tail lamp -->
+            <rect x="943" y="128" width="8" height="70" rx="2" fill="#c8232c"/>
+            <!-- fuel door + stake pockets -->
+            <rect x="624" y="136" width="30" height="22" rx="5" fill="none" stroke="#b6bcc3" stroke-width="1.5"/>
+            <rect x="624" y="122" width="12" height="4" fill="#8b939c"/><rect x="926" y="122" width="12" height="4" fill="#8b939c"/>
+            <!-- bumpers -->
+            <rect x="4" y="210" width="62" height="28" rx="6" fill="url(#tChrome)"/>
+            <rect x="918" y="212" width="40" height="28" rx="5" fill="url(#tChrome)"/>
             <!-- wheels -->
-            <circle class="gap" cx="134" cy="194" r="44"/><circle class="gap" cx="500" cy="194" r="44"/>
-            <circle class="tire" cx="134" cy="194" r="38"/><circle class="rim" cx="134" cy="194" r="19"/>
-            <circle class="tire" cx="500" cy="194" r="38"/><circle class="rim" cx="500" cy="194" r="19"/>
+            <use href="#tWheel" x="154" y="246"/>
+            <use href="#tWheel" x="774" y="246"/>
           </svg>
           <div class="systems">
             <div class="sys na" id="sEngine"><div class="k"><i></i>ENGINE</div><div class="s">--</div></div>
@@ -548,8 +614,8 @@ function modernUpdate(id,v){
 setInterval(()=>{
   for(const [name,s] of Object.entries(SYSTEMS)){
     let worst=null; for(const id of s.pids){const l=lvlFor(id); if(l&&(worst==null||RANK[l]>RANK[worst]))worst=l}
-    const card=$('s'+name), zone=$(s.zone);
-    card.className='sys '+(worst||'na'); zone.setAttribute('class',(zone.tagName==='path'?'zline ':'zone ')+(worst||''));
+    const card=$('s'+name);
+    card.className='sys '+(worst||'na');
     const txt=s.show(); card.querySelector('.s').textContent=worst==null?'No data':(worst==='bad'?'ALERT · ':worst==='warn'?'Check · ':'')+(txt||'Normal');
   }
   for(const c of Object.values(mCards))if(c.t&&Date.now()-c.t>4000)c.el.classList.add('stale');
