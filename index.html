@@ -147,6 +147,15 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
 .vimg.show{display:block}
 .carphoto{width:100%;height:auto;max-height:52vh;object-fit:contain;filter:drop-shadow(0 14px 12px rgba(0,0,0,.28))}
 #modern[data-theme="dark"] .carphoto{filter:drop-shadow(0 14px 14px rgba(0,0,0,.7)) brightness(1.08)}
+.tripnote{font-size:13px;color:var(--m-dim);margin:12px 2px}
+.triplife{max-width:420px}
+.triphist{margin-top:14px;background:var(--m-card);box-shadow:var(--m-shadow);border-radius:16px;padding:12px 14px}
+.triphist .thead{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--m-dim);margin-bottom:6px}
+.triphist .mbtn{font-size:12px;min-height:32px;background:var(--m-line)}
+.triphist table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.triphist th{font-size:11px;color:var(--m-dim);font-weight:600;text-align:left;padding:6px 4px;border-bottom:1px solid var(--m-line)}
+.triphist td{padding:8px 4px;border-bottom:1px solid var(--m-line)}
+.triphist tr:last-child td{border-bottom:none}
 </style>
 </head>
 <body>
@@ -307,8 +316,25 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
         <span id="mDtcs"></span>
       </div>
     </div>
+    <!-- PAGE 3: TRIP (vehicles with trip:true) -->
+    <div class="mpage" id="mTripPage">
+      <div class="egrid">
+        <div class="ecard"><div class="k"><span>This drive · distance</span></div><div class="v" id="tDist">0.0<span>mi</span></div></div>
+        <div class="ecard"><div class="k"><span>Average economy</span></div><div class="v" id="tMpg">--<span>mpg</span></div></div>
+        <div class="ecard"><div class="k"><span>Fuel used</span></div><div class="v" id="tFuel">0.00<span>gal</span></div></div>
+        <div class="ecard"><div class="k"><span>Drive time</span></div><div class="v" id="tTime">0:00<span></span></div></div>
+        <div class="ecard"><div class="k"><span>Average speed</span></div><div class="v" id="tAvg">--<span>mph</span></div></div>
+        <div class="ecard"><div class="k"><span>Idle time</span></div><div class="v" id="tIdle">0:00<span></span></div></div>
+      </div>
+      <div class="tripnote" id="tState">No drive in progress. A trip starts when the adapter connects.</div>
+      <div class="ecard triplife"><div class="k"><span>All saved drives</span></div><div class="v" id="tLife">--<span>mpg</span></div><div class="r"><span id="tLifeSub">No drives saved yet</span></div></div>
+      <div class="triphist">
+        <div class="thead"><span>Recent drives</span><button class="mbtn" id="tClear">Clear history</button></div>
+        <table><thead><tr><th>Date</th><th>Miles</th><th>MPG</th><th>Time</th></tr></thead><tbody id="tHist"></tbody></table>
+      </div>
+    </div>
   </div>
-  <div class="mdots" id="mDots"><span class="on"></span><span></span></div>
+  <div class="mdots" id="mDots"></div>
 </section>
 
 <dialog id="dlg">
@@ -363,7 +389,7 @@ const VEHICLES={
       eot:st.eot, ect:st.ect, speed:thr*62, ipr:14+thr*18+pull*15, ebp:pull*28+thr*4, iat:85+pull*25, load:15+thr*50+pull*35, volt:14.1+Math.random()*.1}},
  },
  outback:{
-  name:'Outback 2.5i', title:'OUTBACK 2.5i MONITOR', img:'imgOutback',
+  name:'Outback 2.5i', title:'OUTBACK 2.5i MONITOR', img:'imgOutback', trip:true,
   proto:'6', hdrStd:'7DF', hdr22:'7E0', can:true, baro:false,
   pids:[
   {id:'rpm',  on:1, name:'Engine RPM',      unit:'rpm', req:'010C', f:'(A*256+B)/4',          min:0,  max:7000, warn:5800, alarm:6300, low:''},
@@ -427,9 +453,9 @@ function levelOf(p,v){
   if(p.warn!==''&&p.warn!=null&&v>=+p.warn)return 'warn';
   return 'ok';
 }
-const latest={};
+const latest={}, latestT={};
 function setValue(id,v){
-  const g=gauges[id]; latest[id]=v; if(typeof modernUpdate==='function')modernUpdate(id,v); if(!g)return;
+  const g=gauges[id]; latest[id]=v; latestT[id]=Date.now(); if(typeof modernUpdate==='function')modernUpdate(id,v); if(!g)return;
   g.last=v; g.t=Date.now(); g.el.classList.remove('stale');
   g.min=Math.min(g.min,v); g.max=Math.max(g.max,v);
   const p=g.p, frac=Math.max(0,Math.min(1,(v-(+p.min))/((+p.max)-(+p.min))));
@@ -537,26 +563,26 @@ async function pollLoop(){
     const dt=performance.now()-t0; if(dt<150)await new Promise(r=>setTimeout(r,150-dt));
   }
 }
-function onDisconnect(){if(mode==='live'){running=false;mode='off';setStatus('Disconnected');log('Adapter disconnected.');document.getElementById('btnConnect').textContent='Connect adapter'}}
+function onDisconnect(){if(mode==='live'){running=false;mode='off';tripEnd();setStatus('Disconnected');log('Adapter disconnected.');document.getElementById('btnConnect').textContent='Connect adapter'}}
 
 document.getElementById('btnConnect').onclick=async e=>{
   if(mode==='live'){running=false;elm.disconnect();onDisconnect();return}
   stopDemo();
   try{
     setStatus('Connecting…'); elm=new Elm(); await elm.connect();
-    mode='live'; running=true; failCount={}; setStatus('Live: '+(elm.dev.name||'adapter'),'on'); e.target.textContent='Disconnect';
+    mode='live'; running=true; failCount={}; setStatus('Live: '+(elm.dev.name||'adapter'),'on'); e.target.textContent='Disconnect'; tripStart('live');
     pollLoop();
   }catch(err){log('✖ '+err.message);setStatus('Disconnected');elm&&elm.disconnect()}
 };
 
 /* ================= DEMO MODE ================= */
 let demoTimer=null;
-function stopDemo(){if(demoTimer){clearInterval(demoTimer);demoTimer=null;mode='off';setStatus('Disconnected');document.getElementById('btnDemo').textContent='Demo mode'}}
+function stopDemo(){if(demoTimer){clearInterval(demoTimer);demoTimer=null;mode='off';tripEnd();setStatus('Disconnected');document.getElementById('btnDemo').textContent='Demo mode'}}
 document.getElementById('btnDemo').onclick=e=>{
   if(demoTimer){stopDemo();return}
   if(mode==='live')return;
   mode='demo'; setStatus('Demo data (not your vehicle)','demo'); e.target.textContent='Stop demo';
-  let t=0; const st=VEH.demoInit();
+  let t=0; const st=VEH.demoInit(); tripStart('demo');
   demoTimer=setInterval(()=>{
     t+=0.2; const vals=VEH.demo(t,st);
     for(const k in vals)setValue(k,vals[k]);
@@ -719,7 +745,6 @@ $('mResetMinMax').onclick=()=>{$('btnResetMinMax').click();for(const c of Object
 
 /* --- swipe page dots --- */
 $('mPages').addEventListener('scroll',e=>{const i=Math.round(e.target.scrollLeft/e.target.clientWidth);[...$('mDots').children].forEach((d,j)=>d.classList.toggle('on',i===j))},{passive:true});
-[...$('mDots').children].forEach((d,j)=>d.onclick=()=>$('mPages').scrollTo({left:j*$('mPages').clientWidth,behavior:'smooth'}));
 
 /* --- per-vehicle layout --- */
 function buildVehicleUI(){
@@ -736,7 +761,56 @@ function buildVehicleUI(){
     };
   }
 }
+/* ================= TRIP COMPUTER =================
+   Fuel use comes from air flow: gal/h = MAF(g/s) / 11.437, the same
+   constant the live mpg reading uses. Demo drives are never saved.  */
+const LS_TRIPS='f250dash.trips.'+VKEY, LS_CUR='f250dash.curtrip.'+VKEY;
+let trip=null;
+const loadTrips=()=>{try{const h=JSON.parse(lsGet(LS_TRIPS));return Array.isArray(h)?h:[]}catch(e){return []}};
+const saveTrips=h=>lsSet(LS_TRIPS,JSON.stringify(h.sort((x,y)=>y.start-x.start).slice(0,50)));
+function tripStart(src){ if(!VEH.trip)return; trip={src,start:Date.now(),last:Date.now(),dist:0,fuel:0,secs:0,idle:0,n:0}; renderTrip(); }
+function tripEnd(){
+  if(!trip)return;
+  if(trip.src==='live'&&trip.dist>=0.1){const h=loadTrips();h.unshift({start:trip.start,end:Date.now(),dist:trip.dist,fuel:trip.fuel,secs:trip.secs,idle:trip.idle});saveTrips(h)}
+  trip=null; lsSet(LS_CUR,''); renderTrip();
+}
+// A drive that was cut off (app closed while connected) is saved on the next launch
+(()=>{try{const c=JSON.parse(lsGet(LS_CUR)||'null');if(c&&c.src==='live'&&c.dist>=0.1){const h=loadTrips();h.unshift({start:c.start,end:c.last,dist:c.dist,fuel:c.fuel,secs:c.secs,idle:c.idle});saveTrips(h)}}catch(e){}lsSet(LS_CUR,'')})();
+setInterval(()=>{
+  if(!trip)return; const now=Date.now(), dt=(now-trip.last)/1000; trip.last=now;
+  if(dt<=0||dt>5)return; // skip gaps (e.g. phone asleep)
+  const fresh=k=>latestT[k]&&now-latestT[k]<3000;
+  trip.secs+=dt;
+  if(fresh('speed')){trip.dist+=latest.speed*dt/3600; if(latest.speed<1)trip.idle+=dt}
+  if(fresh('maf'))trip.fuel+=latest.maf/11.437/3600*dt;
+  if(trip.src==='live'&&++trip.n%10===0)lsSet(LS_CUR,JSON.stringify(trip));
+  renderTrip();
+},1000);
+const hm=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;return h?`${h}:${String(m).padStart(2,'0')}`:`${m}:${String(sec).padStart(2,'0')}`};
+const setV=(id,txt)=>{$(id).firstChild.nodeValue=txt};
+function renderTrip(){
+  if(!VEH.trip)return;
+  const t=trip||{dist:0,fuel:0,secs:0,idle:0};
+  setV('tDist',t.dist.toFixed(1)); setV('tFuel',t.fuel.toFixed(2));
+  setV('tMpg',t.fuel>0.003&&t.dist>0.05?(t.dist/t.fuel).toFixed(1):'--');
+  setV('tTime',hm(t.secs)); setV('tIdle',hm(t.idle));
+  setV('tAvg',t.secs>30?(t.dist/(t.secs/3600)).toFixed(0):'--');
+  $('tState').textContent=!trip?'No drive in progress. A trip starts when the adapter connects and is saved when it disconnects.'
+    :trip.src==='demo'?'Demo drive (not saved to history).':'Recording this drive. It is saved when the adapter disconnects.';
+  const h=loadTrips(), D=h.reduce((a,x)=>a+x.dist,0), F=h.reduce((a,x)=>a+x.fuel,0);
+  setV('tLife',F>0.01?(D/F).toFixed(1):'--');
+  $('tLifeSub').textContent=h.length?`${h.length} drive${h.length>1?'s':''} · ${D.toFixed(0)} mi · ${F.toFixed(1)} gal`:'No drives saved yet';
+  $('tHist').innerHTML=h.slice(0,20).map(x=>`<tr><td>${new Date(x.start).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td>${x.dist.toFixed(1)}</td><td>${x.fuel>0.01?(x.dist/x.fuel).toFixed(1):'--'}</td><td>${hm(x.secs)}</td></tr>`).join('')||'<tr><td colspan="4" style="color:var(--m-dim)">Your drives will show up here.</td></tr>';
+}
+$('tClear').onclick=()=>{if(confirm('Delete all saved drives on this device?')){saveTrips([]);renderTrip()}};
+
 buildVehicleUI();
+/* --- trip page + page dots for this vehicle --- */
+$('mTripPage').style.display=VEH.trip?'':'none';
+(()=>{const n=[...document.querySelectorAll('.mpage')].filter(p=>p.style.display!=='none').length;
+  $('mDots').innerHTML=Array.from({length:n},(_,j)=>`<span class="${j?'':'on'}"></span>`).join('');
+  [...$('mDots').children].forEach((d,j)=>d.onclick=()=>$('mPages').scrollTo({left:j*$('mPages').clientWidth,behavior:'smooth'}));})();
+renderTrip();
 buildModernGrid();
 setView(lsGet(LS_VIEW)||'modern');
 
