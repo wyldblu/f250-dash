@@ -141,12 +141,19 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
 @media (max-width:900px){ .mbtn .lbl{display:none} }
 @media (max-width:700px){ .systems{grid-template-columns:repeat(2,1fr)} }
 @media (max-height:420px){ .sys .s{font-size:12px} .mpage{padding:2px 14px 6px} .mdots{padding:2px 0 6px} }
+.vehsel{background:#1e252d;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px;font-weight:600;min-height:48px}
+.mvehsel{background:var(--m-line);color:var(--m-text);border:none;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;min-height:36px;max-width:150px;flex:none}
+.vimg{display:none}
+.vimg.show{display:block}
+.carphoto{width:100%;height:auto;max-height:52vh;object-fit:contain;filter:drop-shadow(0 14px 12px rgba(0,0,0,.28))}
+#modern[data-theme="dark"] .carphoto{filter:drop-shadow(0 14px 14px rgba(0,0,0,.7)) brightness(1.08)}
 </style>
 </head>
 <body>
 <div class="alarmbar" id="alarmbar"></div>
 <header>
-  <h1>F‑250 7.3L MONITOR</h1>
+  <h1 id="vehTitle">VEHICLE MONITOR</h1>
+  <select class="vehsel" id="vehSel" aria-label="Vehicle"></select>
   <div class="status"><div class="dot" id="dot"></div><span id="statusText">Disconnected</span></div>
   <div class="spacer"></div>
   <button class="primary" id="btnConnect">Connect adapter</button>
@@ -177,6 +184,7 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
 
 <section id="modern" data-theme="light">
   <div class="mbar">
+    <select class="mvehsel" id="mVehSel" aria-label="Vehicle"></select>
     <div class="mstat"><div class="mdot" id="mDot"></div><span id="mStatus">Disconnected</span></div>
     <div class="mclock" id="mClock">--:--</div>
     <button class="mbtn primary" id="mConnect" title="Connect adapter"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg><span class="lbl">Connect</span></button>
@@ -197,13 +205,10 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
             <div class="row"><span>RPM</span><b id="mRpm">0</b></div>
             <div class="track"><i id="mRpmBar"></i></div>
           </div>
-          <div class="chips">
-            <div class="chip" id="cEot"><div class="k">OIL</div><div class="v">--<span>°F</span></div></div>
-            <div class="chip" id="cEct"><div class="k">COOLANT</div><div class="v">--<span>°F</span></div></div>
-            <div class="chip" id="cBoost"><div class="k">BOOST</div><div class="v">--<span>psi</span></div></div>
-          </div>
+          <div class="chips" id="mChips"></div>
         </div>
         <div class="truckwrap">
+          <div id="imgF250" class="vimg">
           <svg class="truck" viewBox="0 0 960 322" aria-label="1996-97 F-250 extended cab, side view">
             <defs>
               <linearGradient id="tPaint" x1="0" y1="0" x2="0" y2="1">
@@ -287,12 +292,9 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
             <use href="#tWheel" x="154" y="246"/>
             <use href="#tWheel" x="774" y="246"/>
           </svg>
-          <div class="systems">
-            <div class="sys na" id="sEngine"><div class="k"><i></i>ENGINE</div><div class="s">--</div></div>
-            <div class="sys na" id="sTurbo"><div class="k"><i></i>TURBO</div><div class="s">--</div></div>
-            <div class="sys na" id="sExhaust"><div class="k"><i></i>EXHAUST</div><div class="s">--</div></div>
-            <div class="sys na" id="sBattery"><div class="k"><i></i>ELECTRICAL</div><div class="s">--</div></div>
           </div>
+          <img id="imgOutback" class="vimg carphoto" src="outback.webp" alt="2008 Subaru Outback">
+          <div class="systems" id="mSystems"></div>
         </div>
       </div>
     </div>
@@ -311,8 +313,8 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
 
 <dialog id="dlg">
   <h2 style="margin-top:0">PIDs &amp; alarm settings</h2>
-  <p class="note">Formulas are JavaScript using the response bytes <b>A</b>, <b>B</b>, <b>C</b>, <b>D</b>. Mode 01 PIDs are standard OBD-II. Mode 22 PIDs are Ford-enhanced and sent to the PCM (header C4 10 F1). Rows marked “verify” come from community lists. Check them against a known-good reading before you trust them. Use “Test” to see the raw reply.</p>
-  <label class="note">Barometric pressure for boost calc (psi): <input id="baro" type="number" step="0.1" style="width:80px"></label>
+  <p class="note">Formulas are JavaScript using the response bytes <b>A</b>, <b>B</b>, <b>C</b>, <b>D</b>. Mode 01 PIDs are standard OBD-II. Mode 22 PIDs are manufacturer-enhanced (Ford: sent to the PCM, header C4 10 F1). CALC rows are worked out from other readings (L.name). Rows marked “verify” come from community lists. Check them against a known-good reading before you trust them. Use “Test” to see the raw reply.</p>
+  <label class="note" id="baroRow">Barometric pressure for boost calc (psi): <input id="baro" type="number" step="0.1" style="width:80px"></label>
   <div class="tablewrap">
   <table id="pidTable"><thead><tr><th>On</th><th>Name</th><th>Unit</th><th>Request</th><th>Formula</th><th>Min</th><th>Max</th><th>Warn ≥</th><th>Alarm ≥</th><th>Low alarm ≤</th><th></th></tr></thead><tbody></tbody></table>
   </div>
@@ -325,10 +327,16 @@ body.modern .alarmbar{position:fixed;top:54px;left:50%;transform:translateX(-50%
 
 <script>
 "use strict";
-/* ================= PID DEFINITIONS =================
-   1999-2003 7.3L Power Stroke, OBD-II over SAE J1850 PWM.
-   Formula = JS expression of response data bytes A,B,C,D.            */
-const DEFAULT_PIDS = [
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+/* ================= VEHICLE PROFILES =================
+   Formula = JS expression of response bytes A,B,C,D (V = adapter volts,
+   BARO = baro psi, L = latest values by id for CALC rows).            */
+const VEHICLES={
+ f250:{
+  name:'F‑250 7.3L', title:'F‑250 7.3L MONITOR', img:'imgF250',
+  proto:'1', hdrStd:'616AF1', hdr22:'C410F1', can:false, baro:true,
+  pids:[
   {id:'rpm',  on:1, name:'Engine RPM',      unit:'rpm', req:'010C',   f:'(A*256+B)/4',                min:0,  max:4000, warn:3300, alarm:3600, low:''},
   {id:'boost',on:1, name:'Boost',           unit:'psi', req:'010B',   f:'A*0.145038 - BARO',          min:0,  max:35,   warn:28,   alarm:32,   low:''},
   {id:'icp',  on:1, name:'ICP',             unit:'psi', req:'221446', f:'(A*256+B)*0.57',             min:0,  max:3500, warn:'',   alarm:'',   low:450, verify:1},
@@ -340,12 +348,57 @@ const DEFAULT_PIDS = [
   {id:'iat',  on:1, name:'Intake air temp', unit:'°F',  req:'010F',   f:'(A-40)*1.8+32',              min:0,  max:250,  warn:150,  alarm:180,  low:''},
   {id:'load', on:1, name:'Engine load',     unit:'%',   req:'0104',   f:'A*100/255',                  min:0,  max:100,  warn:'',   alarm:'',   low:''},
   {id:'volt', on:1, name:'Battery',         unit:'V',   req:'ATRV',   f:'V',                          min:10, max:16,   warn:14.9, alarm:15.5, low:12.0},
-];
-const FAST = new Set(['rpm','boost','icp','speed','ipr','load','ebp']); // polled every cycle; others every 5th
-
-const LS_KEY='f250dash.pids.v1', LS_BARO='f250dash.baro';
-function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
-function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  ],
+  fast:['rpm','boost','icp','speed','ipr','load','ebp'],
+  chips:[['eot','OIL'],['ect','COOLANT'],['boost','BOOST']],
+  systems:[
+   {name:'ENGINE', pids:['eot','ect','icp','ipr','load'], show:()=>pv('eot','Oil ',' °F')||pv('ect','Coolant ',' °F')},
+   {name:'TURBO', pids:['boost','iat'], show:()=>pv('boost','',' psi')},
+   {name:'EXHAUST', pids:['ebp'], show:()=>pv('ebp','',' psi back')},
+   {name:'ELECTRICAL', pids:['volt'], show:()=>pv('volt','',' V',1)}],
+  demoInit:()=>({eot:120,ect:110}),
+  demo:(t,st)=>{const thr=(Math.sin(t/6)+1)/2, pull=Math.max(0,Math.sin(t/2.3))*thr;
+    st.eot=Math.min(205+pull*20,st.eot+0.15); st.ect=Math.min(192+pull*8,st.ect+0.12);
+    return {rpm:700+thr*1500+pull*900+Math.random()*20, boost:Math.max(0,pull*24+thr*3+Math.random()), icp:520+thr*900+pull*1300+Math.random()*30,
+      eot:st.eot, ect:st.ect, speed:thr*62, ipr:14+thr*18+pull*15, ebp:pull*28+thr*4, iat:85+pull*25, load:15+thr*50+pull*35, volt:14.1+Math.random()*.1}},
+ },
+ outback:{
+  name:'Outback 2.5i', title:'OUTBACK 2.5i MONITOR', img:'imgOutback',
+  proto:'6', hdrStd:'7DF', hdr22:'7E0', can:true, baro:false,
+  pids:[
+  {id:'rpm',  on:1, name:'Engine RPM',      unit:'rpm', req:'010C', f:'(A*256+B)/4',          min:0,  max:7000, warn:5800, alarm:6300, low:''},
+  {id:'speed',on:1, name:'Speed',           unit:'mph', req:'010D', f:'A*0.621371',           min:0,  max:100,  warn:'',   alarm:'',   low:''},
+  {id:'ect',  on:1, name:'Coolant temp',    unit:'°F',  req:'0105', f:'(A-40)*1.8+32',        min:60, max:260,  warn:220,  alarm:230,  low:''},
+  {id:'mpg',  on:1, name:'Fuel economy',    unit:'mpg', req:'CALC', f:'L.maf>0.3 ? Math.min(99, 11.437*(L.speed||0)/L.maf) : 0', min:0, max:50, warn:'', alarm:'', low:''},
+  {id:'tps',  on:1, name:'Throttle',        unit:'%',   req:'0111', f:'A*100/255',            min:0,  max:100,  warn:'',   alarm:'',   low:''},
+  {id:'load', on:1, name:'Engine load',     unit:'%',   req:'0104', f:'A*100/255',            min:0,  max:100,  warn:'',   alarm:'',   low:''},
+  {id:'maf',  on:1, name:'Air flow (MAF)',  unit:'g/s', req:'0110', f:'(A*256+B)/100',        min:0,  max:150,  warn:'',   alarm:'',   low:''},
+  {id:'timing',on:1,name:'Timing advance',  unit:'°',   req:'010E', f:'A/2-64',               min:-10,max:50,   warn:'',   alarm:'',   low:''},
+  {id:'stft', on:1, name:'Short fuel trim', unit:'%',   req:'0106', f:'(A-128)*100/128',      min:-25,max:25,   warn:15,   alarm:25,   low:-25},
+  {id:'ltft', on:1, name:'Long fuel trim',  unit:'%',   req:'0107', f:'(A-128)*100/128',      min:-25,max:25,   warn:10,   alarm:20,   low:-20},
+  {id:'iat',  on:1, name:'Intake air temp', unit:'°F',  req:'010F', f:'(A-40)*1.8+32',        min:0,  max:200,  warn:140,  alarm:170,  low:''},
+  {id:'volt', on:1, name:'Battery',         unit:'V',   req:'ATRV', f:'V',                    min:10, max:16,   warn:14.9, alarm:15.5, low:12.0},
+  ],
+  fast:['rpm','speed','tps','load','maf','timing','stft','mpg'],
+  chips:[['ect','COOLANT'],['mpg','MPG'],['volt','BATTERY']],
+  systems:[
+   {name:'ENGINE', pids:['ect','load','timing','rpm'], show:()=>pv('ect','Coolant ',' °F')},
+   {name:'FUEL', pids:['stft','ltft'], show:()=>latest.ltft==null?'':'Trim '+(latest.ltft>=0?'+':'')+latest.ltft.toFixed(1)+'%'},
+   {name:'INTAKE', pids:['maf','iat','tps'], show:()=>pv('iat','Air ',' °F')},
+   {name:'ELECTRICAL', pids:['volt'], show:()=>pv('volt','',' V',1)}],
+  demoInit:()=>({ect:100}),
+  demo:(t,st)=>{const thr=(Math.sin(t/7)+1)/2, acc=Math.max(0,Math.sin(t/2.1))*thr;
+    st.ect=Math.min(196+acc*6,st.ect+0.2); const speed=thr*68, rpm=750+speed*30+acc*1400+Math.random()*15;
+    const maf=3+speed*0.36+acc*40+Math.random()*.8; // g/s: ~3 idle, ~25 at 65 mph cruise
+    return {rpm, speed, ect:st.ect, tps:8+thr*20+acc*55, load:18+thr*30+acc*45, maf, timing:28-acc*18+Math.random(),
+      stft:(Math.random()-.5)*6, ltft:2.3, iat:72+acc*12, volt:14.2+Math.random()*.1}},
+ },
+};
+const VKEY=(k=>VEHICLES[k]?k:'f250')(lsGet('f250dash.vehicle'));
+const VEH=VEHICLES[VKEY];
+const DEFAULT_PIDS=VEH.pids;
+const FAST=new Set(VEH.fast); // polled every cycle; others every 5th
+const LS_KEY=VKEY==='f250'?'f250dash.pids.v1':'f250dash.pids.'+VKEY, LS_BARO='f250dash.baro';
 let PIDS = (()=>{try{const s=JSON.parse(lsGet(LS_KEY));if(Array.isArray(s)&&s.length)return s}catch(e){}return structuredClone(DEFAULT_PIDS)})();
 let BARO = parseFloat(lsGet(LS_BARO)) || 14.7;
 
@@ -431,9 +484,9 @@ class Elm{
     await this.notify.startNotifications();
     this.notify.addEventListener('characteristicvaluechanged',e=>this.onData(new TextDecoder().decode(e.target.value)));
     log('BLE connected. Initialising ELM327…');
-    for(const c of ['ATZ','ATE0','ATL0','ATS0','ATH0','ATAT1','ATST64','ATSP1']){const r=await this.cmd(c,c==='ATZ'?3000:1500);log(c+' → '+r)}
+    for(const c of ['ATZ','ATE0','ATL0','ATS0','ATH0','ATAT1','ATST64','ATSP'+VEH.proto]){const r=await this.cmd(c,c==='ATZ'?3000:1500);log(c+' → '+r)}
     const r=await this.cmd('0100',8000); log('0100 → '+r);
-    if(/UNABLE|ERROR|NO DATA|BUS/i.test(r))throw new Error('Truck did not answer on J1850 PWM. Is the key ON? Does your adapter support J1850 PWM?');
+    if(/UNABLE|ERROR|NO DATA|BUS/i.test(r))throw new Error(VEH.can?'Car did not answer. Is the key ON (engine running is best)?':'Truck did not answer on J1850 PWM. Is the key ON? Does your adapter support J1850 PWM?');
   }
   onData(s){this.buf+=s; const i=this.buf.indexOf('>'); if(i>=0&&this.waiter){const out=this.buf.slice(0,i);this.buf=this.buf.slice(i+1);const w=this.waiter;this.waiter=null;w(out.replace(/\r/g,'\n').split('\n').map(x=>x.trim()).filter(Boolean).join(' '))}}
   async cmd(c,timeout=1500){
@@ -447,7 +500,7 @@ class Elm{
   async query(req){
     if(req==='ATRV'){const r=await this.cmd('ATRV');const m=r.match(/([\d.]+)\s*V/i);return m?{V:parseFloat(m[1])}:null}
     // Mode 22 goes physically to the PCM; mode 01 uses the functional OBD header
-    await this.setHeader(req.startsWith('22')?'C410F1':'616AF1');
+    await this.setHeader(req.startsWith('22')?VEH.hdr22:VEH.hdrStd);
     const r=(await this.cmd(req,1500)).replace(/\s/g,'').toUpperCase();
     const expect=(parseInt(req.slice(0,2),16)+0x40).toString(16).toUpperCase()+req.slice(2).toUpperCase();
     const i=r.indexOf(expect); if(i<0)return null;
@@ -459,7 +512,7 @@ class Elm{
 }
 
 function evalPid(p,bytes){
-  try{const fn=new Function('A','B','C','D','V','BARO','return ('+p.f+')');const v=fn(bytes.A,bytes.B,bytes.C,bytes.D,bytes.V,BARO);return Number.isFinite(v)?v:null}catch(e){return null}
+  try{const fn=new Function('A','B','C','D','V','BARO','L','return ('+p.f+')');const v=fn(bytes.A,bytes.B,bytes.C,bytes.D,bytes.V,BARO,latest);return Number.isFinite(v)?v:null}catch(e){return null}
 }
 
 /* ================= POLL LOOP ================= */
@@ -473,6 +526,7 @@ async function pollLoop(){
       if(!+p.on||!running)continue;
       if(!FAST.has(p.id)&&cycle%5!==0)continue;
       if((failCount[p.id]||0)>5&&cycle%20!==0)continue; // back off unsupported PIDs
+      if(p.req==='CALC'){const v=evalPid(p,{});if(v!=null)setValue(p.id,v);continue}
       try{
         const b=await elm.query(p.req);
         if(b){const v=evalPid(p,b);if(v!=null){setValue(p.id,v);failCount[p.id]=0}}
@@ -501,15 +555,13 @@ function stopDemo(){if(demoTimer){clearInterval(demoTimer);demoTimer=null;mode='
 document.getElementById('btnDemo').onclick=e=>{
   if(demoTimer){stopDemo();return}
   if(mode==='live')return;
-  mode='demo'; setStatus('Demo data (not your truck)','demo'); e.target.textContent='Stop demo';
-  let t=0, eot=120, ect=110;
+  mode='demo'; setStatus('Demo data (not your vehicle)','demo'); e.target.textContent='Stop demo';
+  let t=0; const st=VEH.demoInit();
   demoTimer=setInterval(()=>{
-    t+=0.2; const thr=(Math.sin(t/6)+1)/2; const pull=Math.max(0,Math.sin(t/2.3))*thr;
-    const rpm=700+thr*1500+pull*900+Math.random()*20;
-    eot=Math.min(205+pull*20,eot+0.15); ect=Math.min(192+pull*8,ect+0.12);
-    const vals={rpm, boost:Math.max(0,pull*24+thr*3+Math.random()), icp:520+thr*900+pull*1300+Math.random()*30,
-      eot, ect, speed:thr*62, ipr:14+thr*18+pull*15, ebp:pull*28+thr*4, iat:85+pull*25, load:15+thr*50+pull*35, volt:14.1+Math.random()*.1};
-    for(const k in vals)setValue(k,vals[k]); logRow();
+    t+=0.2; const vals=VEH.demo(t,st);
+    for(const k in vals)setValue(k,vals[k]);
+    for(const p of PIDS)if(p.req==='CALC'&&+p.on){const v=evalPid(p,{});if(v!=null)setValue(p.id,v)}
+    logRow();
   },200);
 };
 
@@ -519,17 +571,31 @@ document.getElementById('btnReadDtc').onclick=async()=>{
   const out=document.getElementById('dtcs');
   if(mode!=='live'){out.textContent='Connect to the truck first.';return}
   running=false; await new Promise(r=>setTimeout(r,400));
-  await elm.setHeader('616AF1'); const r=(await elm.cmd('03',4000)).replace(/\s/g,'').toUpperCase(); log('03 → '+r);
-  const codes=new Set(); let s=r; let i;
-  while((i=s.indexOf('43'))>=0){const seg=s.slice(i+2,i+14);for(let j=0;j+4<=seg.length;j+=4){const c=seg.slice(j,j+4);if(c!=='0000'&&/^[0-9A-F]{4}$/.test(c))codes.add(decodeDtc(c))}s=s.slice(i+14)}
+  await elm.setHeader(VEH.hdrStd); const raw=await elm.cmd('03',4000); log('03 → '+raw);
+  const codes=new Set();
+  if(VEH.can){
+    // CAN: each message is 43 <count> <code pairs>; multi-frame replies come as "len 0:.. 1:.."
+    const msgs=[]; let cur=null;
+    for(const tok of raw.toUpperCase().split(/\s+/)){
+      if(/^[0-9A-F]{3}$/.test(tok)){cur='';msgs.push(cur);continue}
+      const m=tok.match(/^[0-9A-F]:(.*)$/);
+      if(m&&cur!=null){msgs[msgs.length-1]+=m[1];continue}
+      cur=null; msgs.push(tok);
+    }
+    for(const msg of msgs){const i=msg.indexOf('43');if(i<0)continue;const n=parseInt(msg.slice(i+2,i+4),16)||0;
+      for(let j=0;j<n;j++){const c=msg.slice(i+4+j*4,i+8+j*4);if(/^[0-9A-F]{4}$/.test(c)&&c!=='0000')codes.add(decodeDtc(c))}}
+  }else{
+    let s=raw.replace(/\s/g,'').toUpperCase(); let i;
+    while((i=s.indexOf('43'))>=0){const seg=s.slice(i+2,i+14);for(let j=0;j+4<=seg.length;j+=4){const c=seg.slice(j,j+4);if(c!=='0000'&&/^[0-9A-F]{4}$/.test(c))codes.add(decodeDtc(c))}s=s.slice(i+14)}
+  }
   out.textContent=codes.size?[...codes].join('   '):'No stored codes ✔';
   running=true; pollLoop();
 };
 document.getElementById('btnClearDtc').onclick=async()=>{
   if(mode!=='live')return;
-  if(!confirm('Clear all trouble codes? Engine should be OFF, key ON.'))return;
+  if(!confirm('Clear all trouble codes? Engine should be OFF, key ON. This also clears the check-engine light and resets emissions readiness.'))return;
   running=false; await new Promise(r=>setTimeout(r,400));
-  await elm.setHeader('616AF1'); log('04 → '+await elm.cmd('04',4000));
+  await elm.setHeader(VEH.hdrStd); log('04 → '+await elm.cmd('04',4000));
   document.getElementById('dtcs').textContent='Codes cleared.'; running=true; pollLoop();
 };
 document.getElementById('btnResetMinMax').onclick=()=>{for(const g of Object.values(gauges)){g.min=Infinity;g.max=-Infinity}};
@@ -574,13 +640,6 @@ const $=id=>document.getElementById(id);
 const pidById=id=>PIDS.find(p=>p.id===id);
 const RANK={ok:0,warn:1,bad:2};
 const mCards={}; const mStats={};
-// Which readings feed each system on the truck drawing
-const SYSTEMS={
-  Engine:{zone:'zEngine', pids:['eot','ect','icp','ipr','load'], show:()=>pv('eot','Oil ',' °F')||pv('ect','Coolant ',' °F')},
-  Turbo:{zone:'zTurbo', pids:['boost','iat'], show:()=>pv('boost','',' psi')},
-  Exhaust:{zone:'zExhaust', pids:['ebp'], show:()=>pv('ebp','',' psi back')},
-  Battery:{zone:'zBattery', pids:['volt'], show:()=>pv('volt','',' V',1)},
-};
 function pv(id,pre,suf,dec){const v=latest[id];if(v==null)return '';return pre+(dec?v.toFixed(dec):Math.round(v).toLocaleString())+suf}
 function lvlFor(id){const p=pidById(id),v=latest[id];if(!p||!+p.on||v==null)return null;return levelOf(p,v)}
 function borderCls(el,l){el.classList.toggle('warn-b',l==='warn');el.classList.toggle('bad-b',l==='bad')}
@@ -608,16 +667,15 @@ function modernUpdate(id,v){
   if(id==='rpm'){const p=pidById('rpm');$('mRpm').textContent=Math.round(v).toLocaleString();
     const l=p?levelOf(p,v):'ok';const bar=$('mRpmBar');bar.style.width=Math.min(100,v/((p&&+p.max)||4000)*100)+'%';
     bar.style.background=l==='bad'?'var(--m-bad)':l==='warn'?'var(--m-warn)':'var(--m-ok)';}
-  if(id==='eot')setChip('eot','cEot'); if(id==='ect')setChip('ect','cEct'); if(id==='boost')setChip('boost','cBoost');
+  if(VEH.chips.some(c=>c[0]===id))setChip(id,'c_'+id);
 }
 // Systems + zones refresh at a calm 4 Hz rather than on every reading
 setInterval(()=>{
-  for(const [name,s] of Object.entries(SYSTEMS)){
+  VEH.systems.forEach((s,i)=>{
     let worst=null; for(const id of s.pids){const l=lvlFor(id); if(l&&(worst==null||RANK[l]>RANK[worst]))worst=l}
-    const card=$('s'+name);
-    card.className='sys '+(worst||'na');
+    const card=$('sys_'+i); card.className='sys '+(worst||'na');
     const txt=s.show(); card.querySelector('.s').textContent=worst==null?'No data':(worst==='bad'?'ALERT · ':worst==='warn'?'Check · ':'')+(txt||'Normal');
-  }
+  });
   for(const c of Object.values(mCards))if(c.t&&Date.now()-c.t>4000)c.el.classList.add('stale');
   // mirror connection state from the main controls
   $('mStatus').textContent=$('statusText').textContent; $('mDot').className='mdot '+($('dot').classList.contains('on')?'on':$('dot').classList.contains('demo')?'demo':'');
@@ -663,6 +721,22 @@ $('mResetMinMax').onclick=()=>{$('btnResetMinMax').click();for(const c of Object
 $('mPages').addEventListener('scroll',e=>{const i=Math.round(e.target.scrollLeft/e.target.clientWidth);[...$('mDots').children].forEach((d,j)=>d.classList.toggle('on',i===j))},{passive:true});
 [...$('mDots').children].forEach((d,j)=>d.onclick=()=>$('mPages').scrollTo({left:j*$('mPages').clientWidth,behavior:'smooth'}));
 
+/* --- per-vehicle layout --- */
+function buildVehicleUI(){
+  document.title=VEH.name+' Monitor'; $('vehTitle').textContent=VEH.title;
+  $('mChips').innerHTML=VEH.chips.map(([id,k])=>{const p=pidById(id);return `<div class="chip" id="c_${id}"><div class="k">${k}</div><div class="v">--<span>${p?p.unit:''}</span></div></div>`}).join('');
+  $('mSystems').innerHTML=VEH.systems.map((s,i)=>`<div class="sys na" id="sys_${i}"><div class="k"><i></i>${s.name}</div><div class="s">--</div></div>`).join('');
+  document.querySelectorAll('.vimg').forEach(el=>el.classList.toggle('show',el.id===VEH.img));
+  $('baroRow').style.display=VEH.baro?'':'none';
+  for(const sel of [$('vehSel'),$('mVehSel')]){
+    sel.innerHTML=Object.entries(VEHICLES).map(([k,v])=>`<option value="${k}"${k===VKEY?' selected':''}>${v.name}</option>`).join('');
+    sel.onchange=e=>{
+      if(mode==='live'&&!confirm('Switching vehicles disconnects the adapter. Continue?')){e.target.value=VKEY;return}
+      lsSet('f250dash.vehicle',e.target.value); location.reload();
+    };
+  }
+}
+buildVehicleUI();
 buildModernGrid();
 setView(lsGet(LS_VIEW)||'modern');
 
