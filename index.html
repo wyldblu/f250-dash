@@ -740,7 +740,7 @@ buildVehicleUI();
 buildModernGrid();
 setView(lsGet(LS_VIEW)||'modern');
 
-if('serviceWorker' in navigator && location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator && window.isSecureContext && location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 log(navigator.bluetooth?'Ready. Plug in a BLE OBD adapter, key ON, then tap Connect.':'Web Bluetooth not available in this browser. Demo mode still works. Use Chrome on an Android tablet for live data.');
 </script>
 </body>
